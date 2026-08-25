@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "PulseFit",
+    "slug": "pulsefit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "pulsefit",
+    "description": "A privacy-first health and fitness tracker: food & water logging, an exercise library with instructions and demo media, workout tracking, and progress charts — all stored on-device.",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pulsefit.app"
+    },
+    "android": {
+      "package": "com.pulsefit.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0BB783",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": false
+        }
+      ]
+    ]
+  }
+}
