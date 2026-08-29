@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
-import { colors } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 
 interface Point {
   label: string;
@@ -15,7 +15,9 @@ interface LineChartProps {
   color?: string;
 }
 
-export function LineChart({ data, width, height = 160, color = colors.primary }: LineChartProps) {
+export function LineChart({ data, width, height = 160, color }: LineChartProps) {
+  const { colors } = useTheme();
+  const resolvedColor = color ?? colors.primary;
   if (data.length === 0) return <View style={{ width, height }} />;
 
   const padding = 24;
@@ -46,9 +48,9 @@ export function LineChart({ data, width, height = 160, color = colors.primary }:
         stroke={colors.border}
         strokeWidth={1}
       />
-      <Polyline points={polylinePoints} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      <Polyline points={polylinePoints} fill="none" stroke={resolvedColor} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => (
-        <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={color} />
+        <Circle key={i} cx={p.x} cy={p.y} r={3.5} fill={resolvedColor} />
       ))}
       {points.length > 0 && (
         <SvgText x={points[0].x} y={height - 6} fontSize={10} fill={colors.textTertiary} textAnchor="start">

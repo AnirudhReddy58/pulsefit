@@ -1,7 +1,8 @@
 import React from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../theme/theme';
+import { spacing } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -22,6 +23,8 @@ export function Screen({
   onRefresh,
   edges = ['top'],
 }: ScreenProps) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <SafeAreaView style={[styles.safe, style]} edges={edges}>
       {scroll ? (
@@ -43,7 +46,9 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
-});
+function getStyles(colors: any) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  });
+}

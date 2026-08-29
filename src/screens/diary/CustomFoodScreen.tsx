@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/Button';
 import { addCustomFood } from '../../storage/foodRepo';
 
 export function CustomFoodScreen({ navigation, route }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { date, mealType, prefillName } = route.params ?? {};
   const [name, setName] = useState(prefillName ?? '');
   const [servingLabel, setServingLabel] = useState('1 serving');
@@ -60,6 +63,8 @@ export function CustomFoodScreen({ navigation, route }: any) {
 }
 
 function Field({ label, style, ...rest }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={[{ marginBottom: spacing.lg }, style]}>
       <Text style={styles.label}>{label}</Text>
@@ -68,7 +73,8 @@ function Field({ label, style, ...rest }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
@@ -87,4 +93,5 @@ const styles = StyleSheet.create({
   },
   macroRow: { flexDirection: 'row', gap: spacing.md },
   footer: { padding: spacing.lg },
-});
+  });
+}

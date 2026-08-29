@@ -11,13 +11,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityLevel, Gender, Goal, UserProfile } from '../types';
-import { colors, radius, spacing, typography } from '../theme/theme';
+import { radius, spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 import { Button } from '../components/Button';
 import {
   ACTIVITY_LABELS,
   calculateCalorieGoal,
   calculateMacroGoals,
   calculateWaterGoalMl,
+  DEFAULT_STEP_GOAL,
 } from '../utils/calorieMath';
 import { useAppData } from '../context/AppDataContext';
 
@@ -25,6 +27,8 @@ const ACTIVITY_OPTIONS: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'ac
 const STEPS = ['Basics', 'Body stats', 'Activity', 'Goal', 'Summary'];
 
 export function OnboardingScreen() {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { setProfile } = useAppData();
   const [step, setStep] = useState(0);
 
@@ -74,6 +78,7 @@ export function OnboardingScreen() {
       carbGoalG: computed.carbG,
       fatGoalG: computed.fatG,
       waterGoalMl: computed.waterGoalMl,
+      stepGoal: DEFAULT_STEP_GOAL,
       onboarded: true,
       createdAt: new Date().toISOString(),
     };
@@ -218,6 +223,8 @@ export function OnboardingScreen() {
 }
 
 function SelectPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <TouchableOpacity style={[styles.pill, active && styles.pillActive]} onPress={onPress}>
       <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
@@ -226,6 +233,8 @@ function SelectPill({ label, active, onPress }: { label: string; active: boolean
 }
 
 function SummaryStat({ label, value, unit, color }: { label: string; value: string; unit: string; color: string }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={styles.summaryCard}>
       <View style={[styles.summaryDot, { backgroundColor: color }]} />
@@ -238,7 +247,8 @@ function SummaryStat({ label, value, unit, color }: { label: string; value: stri
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -306,4 +316,5 @@ const styles = StyleSheet.create({
   summaryUnit: { ...typography.small, color: colors.textSecondary },
   summaryLabel: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
   footer: { padding: spacing.lg },
-});
+  });
+}

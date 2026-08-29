@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { MealType } from '../../types';
@@ -19,6 +20,8 @@ const MEAL_OPTIONS: { key: MealType; label: string }[] = [
 const QUICK_QTY = [0.5, 1, 1.5, 2, 3];
 
 export function FoodPortionScreen({ navigation, route }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { date, mealType: initialMealType, food } = route.params;
   const { bumpDataVersion } = useAppData();
   const [quantity, setQuantity] = useState(1);
@@ -111,6 +114,8 @@ export function FoodPortionScreen({ navigation, route }: any) {
 }
 
 function MacroCell({ label, value, unit, color }: { label: string; value: string; unit: string; color: string }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={styles.macroCell}>
       <View style={[styles.macroDot, { backgroundColor: color }]} />
@@ -121,7 +126,8 @@ function MacroCell({ label, value, unit, color }: { label: string; value: string
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
@@ -159,4 +165,5 @@ const styles = StyleSheet.create({
   macroUnit: { ...typography.small, color: colors.textTertiary },
   macroLabel: { ...typography.small, color: colors.textSecondary, marginTop: 4 },
   footer: { padding: spacing.lg },
-});
+  });
+}

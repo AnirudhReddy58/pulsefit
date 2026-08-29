@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { BUILTIN_FOODS } from '../../data/builtinFoods';
 import { getCustomFoods, getRecentFoods } from '../../storage/foodRepo';
 import { searchFoods } from '../../services/openFoodFacts';
@@ -18,6 +19,8 @@ import { FoodTemplate } from '../../types';
 import { EmptyState } from '../../components/EmptyState';
 
 export function FoodSearchScreen({ navigation, route }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { date, mealType } = route.params;
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<FoodTemplate[]>([]);
@@ -114,6 +117,12 @@ export function FoodSearchScreen({ navigation, route }: any) {
             </TouchableOpacity>
           )}
         </View>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('BarcodeScan', { date, mealType })}
+          style={styles.scanBtn}
+        >
+          <Ionicons name="barcode-outline" size={22} color={colors.primary} />
+        </TouchableOpacity>
       </View>
 
       {showSuggestions ? (
@@ -184,10 +193,12 @@ export function FoodSearchScreen({ navigation, route }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.sm },
   backBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  scanBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   inputWrap: {
     flex: 1,
     flexDirection: 'row',
@@ -237,4 +248,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   customBtnText: { ...typography.smallMedium, color: colors.primary },
-});
+  });
+}

@@ -28,8 +28,20 @@ export interface UserProfile {
   carbGoalG: number;
   fatGoalG: number;
   waterGoalMl: number;
+  // Daily step target. Optional so profiles saved before step tracking
+  // existed still load; readers fall back to DEFAULT_STEP_GOAL.
+  stepGoal?: number;
   onboarded: boolean;
   createdAt: string;
+}
+
+// One day's step total, cached locally. Android can't be asked for a past
+// day's count (see services/pedometer.ts), so anything we observe has to be
+// written down as we go or it's gone.
+export interface DailySteps {
+  date: string; // yyyy-MM-dd
+  steps: number;
+  updatedAt: string;
 }
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -132,6 +144,28 @@ export interface WorkoutSession {
   durationMin: number;
 }
 
+// ----- Workout templates -----
+
+export interface TemplateSet {
+  reps: number;
+  weightKg: number;
+}
+
+export interface WorkoutTemplateExercise {
+  exerciseId: string;
+  exerciseName: string;
+  imageUrl?: string;
+  met: number;
+  sets: TemplateSet[];
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  exercises: WorkoutTemplateExercise[];
+  createdAt: string;
+}
+
 export interface DailySummary {
   date: string;
   caloriesIn: number;
@@ -140,4 +174,103 @@ export interface DailySummary {
   carbG: number;
   fatG: number;
   waterMl: number;
+}
+
+// ----- Cardio / GPS activity tracking -----
+
+export type CardioActivityType = 'run' | 'walk' | 'cycle';
+
+export interface RoutePoint {
+  latitude: number;
+  longitude: number;
+  timestamp: number; // ms epoch
+  altitude?: number | null;
+  speed?: number | null; // m/s, from GPS if available
+}
+
+export interface CardioActivity {
+  id: string;
+  type: CardioActivityType;
+  date: string; // yyyy-MM-dd
+  startedAt: string; // ISO
+  finishedAt: string; // ISO
+  durationSec: number;
+  distanceM: number;
+  avgPaceSecPerKm: number | null; // null if distance is 0
+  caloriesBurned: number;
+  route: RoutePoint[];
+  steps: number | null;
+}
+
+// ----- Personal records -----
+
+export interface PersonalRecord {
+  exerciseId: string;
+  exerciseName: string;
+  bestWeightKg: number;
+  bestReps: number;
+  estOneRepMaxKg: number;
+  achievedDate: string; // yyyy-MM-dd
+}
+
+// ----- Body measurements -----
+
+export type MeasurementType = 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck';
+
+export interface BodyMeasurement {
+  id: string;
+  date: string; // yyyy-MM-dd
+  type: MeasurementType;
+  valueCm: number;
+  createdAt: string;
+}
+
+// ----- Progress photos -----
+
+export interface ProgressPhoto {
+  id: string;
+  date: string; // yyyy-MM-dd
+  uri: string; // local file uri, copied into the app's document directory
+  createdAt: string;
+}
+
+// ----- Achievements -----
+
+export interface UnlockedAchievement {
+  id: string; // matches an id in data/achievements.ts
+  unlockedAt: string;
+}
+
+// ----- Circuit / interval training -----
+
+export interface CircuitExercise {
+  exerciseId: string;
+  exerciseName: string;
+  imageUrl?: string;
+  workSec: number;
+}
+
+export interface CircuitSession {
+  id: string;
+  date: string; // yyyy-MM-dd
+  name: string;
+  exercises: CircuitExercise[];
+  rounds: number;
+  restSec: number;
+  durationSec: number;
+  caloriesBurned: number;
+  startedAt: string;
+  finishedAt: string;
+}
+
+// ----- Reminders -----
+
+export interface ReminderSettings {
+  waterEnabled: boolean;
+  waterTimes: string[]; // "HH:mm", 24h
+  mealRemindersEnabled: boolean;
+  mealTimes: string[]; // "HH:mm"
+  workoutReminderEnabled: boolean;
+  workoutReminderTime: string; // "HH:mm"
+  workoutReminderDays: number[]; // 0 (Sun) - 6 (Sat)
 }

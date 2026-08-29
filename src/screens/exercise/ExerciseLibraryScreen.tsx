@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +12,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { Chip } from '../../components/Chip';
 import { EmptyState } from '../../components/EmptyState';
 import { Exercise } from '../../types';
@@ -21,10 +23,16 @@ import {
   refreshExerciseLibrary,
   searchExercises,
 } from '../../storage/exerciseRepo';
+import { getCustomExercises } from '../../storage/customExerciseRepo';
 import { getFavoriteExerciseIds } from '../../storage/workoutRepo';
+import { useAppData } from '../../context/AppDataContext';
 
 export function ExerciseLibraryScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const { dataVersion } = useAppData();
   const [all, setAll] = useState<Exercise[]>([]);
+  const [custom, setCustom] = useState<Exercise[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -34,9 +42,10 @@ export function ExerciseLibraryScreen({ navigation }: any) {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const loadCached = useCallback(async () => {
-    const [cached, favs] = await Promise.all([getCachedExercises(), getFavoriteExerciseIds()]);
+    const [cached, favs, mine] = await Promise.all([getCachedExercises(), getFavoriteExerciseIds(), getCustomExercises()]);
     setAll(cached);
     setFavorites(favs);
+    setCustom(mine);
   }, []);
 
   const sync = useCallback(async () => {
@@ -58,13 +67,23 @@ export function ExerciseLibraryScreen({ navigation }: any) {
     })();
   }, []);
 
-  const categories = useMemo(() => getExerciseCategories(all), [all]);
+  // Custom exercises can be added from this screen (via CreateExercise) and
+  // come right back here, so refresh just that list on focus rather than
+  // re-running the full wger sync.
+  useFocusEffect(
+    useCallback(() => {
+      getCustomExercises().then(setCustom);
+    }, [dataVersion])
+  );
+
+  const combined = useMemo(() => [...custom, ...all], [custom, all]);
+  const categories = useMemo(() => getExerciseCategories(combined), [combined]);
 
   const filtered = useMemo(() => {
-    let results = searchExercises(all, query, category, null);
+    let results = searchExercises(combined, query, category, null);
     if (showFavoritesOnly) results = results.filter((e) => favorites.includes(e.id));
     return results;
-  }, [all, query, category, showFavoritesOnly, favorites]);
+  }, [combined, query, category, showFavoritesOnly, favorites]);
 
   const renderItem = ({ item }: { item: Exercise }) => {
     const mainImage = item.images.find((i) => i.isMain) ?? item.images[0];
@@ -90,6 +109,11 @@ export function ExerciseLibraryScreen({ navigation }: any) {
             {item.equipmentNames.length ? item.equipmentNames.join(', ') : 'No equipment'}
           </Text>
         </View>
+        {item.id.startsWith('local:custom-') && (
+          <View style={styles.customBadge}>
+            <Text style={styles.customBadgeText}>Yours</Text>
+          </View>
+        )}
         {isFav && <Ionicons name="heart" size={18} color={colors.accent} />}
       </TouchableOpacity>
     );
@@ -99,13 +123,18 @@ export function ExerciseLibraryScreen({ navigation }: any) {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Exercises</Text>
-        <TouchableOpacity onPress={sync} disabled={syncing} style={styles.syncBtn}>
-          {syncing ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Ionicons name="refresh" size={20} color={colors.primary} />
-          )}
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={() => navigation.navigate('CreateExercise')} style={styles.syncBtn}>
+            <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={sync} disabled={syncing} style={styles.syncBtn}>
+            {syncing ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="refresh" size={20} color={colors.primary} />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.searchWrap}>
@@ -159,7 +188,8 @@ export function ExerciseLibraryScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -169,7 +199,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   title: { ...typography.h1, color: colors.textPrimary },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   syncBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  customBadge: {
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryLight,
+    marginRight: spacing.xs,
+  },
+  customBadgeText: { ...typography.tiny, color: colors.primaryDark ?? colors.primary, fontWeight: '700' },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -203,4 +242,5 @@ const styles = StyleSheet.create({
   cardTitle: { ...typography.bodyMedium, color: colors.textPrimary },
   cardSubtitle: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
   cardEquip: { ...typography.small, color: colors.textTertiary, marginTop: 1 },
-});
+  });
+}

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../theme/theme';
+import { radius, spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 import { Button } from '../components/Button';
 import { useAppData } from '../context/AppDataContext';
 import { ActivityLevel, Gender, Goal } from '../types';
@@ -11,11 +12,15 @@ import {
   calculateCalorieGoal,
   calculateMacroGoals,
   calculateWaterGoalMl,
+  DEFAULT_STEP_GOAL,
+  STEP_GOAL_PRESETS,
 } from '../utils/calorieMath';
 
 const ACTIVITY_OPTIONS: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
 
 export function EditProfileScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { profile, setProfile } = useAppData();
   if (!profile) return null;
 
@@ -27,6 +32,7 @@ export function EditProfileScreen({ navigation }: any) {
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile.activityLevel);
   const [goal, setGoal] = useState<Goal>(profile.goal);
   const [rate, setRate] = useState(profile.goalRateKgPerWeek || 0.5);
+  const [stepGoal, setStepGoal] = useState(String(profile.stepGoal ?? DEFAULT_STEP_GOAL));
   const [saving, setSaving] = useState(false);
 
   const ageNum = parseInt(age, 10) || 0;
@@ -59,6 +65,9 @@ export function EditProfileScreen({ navigation }: any) {
       carbGoalG: computed.carbG,
       fatGoalG: computed.fatG,
       waterGoalMl: computed.waterGoalMl,
+      // Unlike the other targets this one isn't derived from body stats --
+      // it's whatever the user decides to aim for.
+      stepGoal: Math.max(0, parseInt(stepGoal, 10) || DEFAULT_STEP_GOAL),
     });
     setSaving(false);
     navigation.goBack();
@@ -130,6 +139,26 @@ export function EditProfileScreen({ navigation }: any) {
           </>
         )}
 
+        <Text style={styles.label}>Daily step goal</Text>
+        <View style={styles.row}>
+          {STEP_GOAL_PRESETS.map((preset) => (
+            <Pill
+              key={preset}
+              label={preset.toLocaleString()}
+              active={parseInt(stepGoal, 10) === preset}
+              onPress={() => setStepGoal(String(preset))}
+            />
+          ))}
+        </View>
+        <TextInput
+          style={styles.input}
+          value={stepGoal}
+          onChangeText={setStepGoal}
+          keyboardType="number-pad"
+          placeholder="e.g. 10000"
+          placeholderTextColor={colors.textTertiary}
+        />
+
         {computed && (
           <View style={styles.previewCard}>
             <Text style={styles.previewTitle}>Updated targets</Text>
@@ -149,6 +178,8 @@ export function EditProfileScreen({ navigation }: any) {
 }
 
 function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <TouchableOpacity style={[styles.pill, active && styles.pillActive]} onPress={onPress}>
       <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
@@ -156,7 +187,8 @@ function Pill({ label, active, onPress }: { label: string; active: boolean; onPr
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
@@ -203,4 +235,5 @@ const styles = StyleSheet.create({
   previewTitle: { ...typography.smallMedium, color: colors.primaryDark, marginBottom: spacing.xs },
   previewText: { ...typography.small, color: colors.primaryDark },
   footer: { padding: spacing.lg },
-});
+  });
+}

@@ -1,17 +1,22 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../components/Screen';
 import { Card } from '../components/Card';
 import { ProgressRing } from '../components/ProgressRing';
 import { ProgressBar } from '../components/ProgressBar';
-import { colors, spacing, typography } from '../theme/theme';
+import { spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 import { useAppData } from '../context/AppDataContext';
 import { friendlyDateLabel, shiftDate, todayStr, isFutureDate } from '../utils/dates';
-import { getFoodEntriesForDate } from '../storage/foodRepo';
+import { getFoodEntriesForDate, getFoodEntriesInRange } from '../storage/foodRepo';
 import { getWaterTotalForDate, addWaterEntry } from '../storage/waterRepo';
-import { getWorkoutSessionsForDate } from '../storage/workoutRepo';
+import { getDailyEnergy } from '../services/dailyEnergy';
+import { computeLoggingStreak, computeGoalStreak } from '../utils/streaks';
+import { useDailySteps } from '../hooks/useDailySteps';
+import { getRecentStepDays } from '../storage/stepsRepo';
+import { DEFAULT_STEP_GOAL } from '../utils/calorieMath';
 import { FoodEntry } from '../types';
 
 interface Props {
@@ -21,30 +26,47 @@ interface Props {
 const QUICK_WATER_ML = 250;
 
 export function HomeScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { profile, dataVersion, bumpDataVersion } = useAppData();
   const [date, setDate] = useState(todayStr());
   const [foods, setFoods] = useState<FoodEntry[]>([]);
   const [waterMl, setWaterMl] = useState(0);
   const [caloriesBurned, setCaloriesBurned] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [streak, setStreak] = useState(0);
+  const [stepStreak, setStepStreak] = useState(0);
+
+  const stepGoal = profile?.stepGoal ?? DEFAULT_STEP_GOAL;
+  const daily = useDailySteps(stepGoal);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [f, w, sessions] = await Promise.all([
+    const [f, w, energy] = await Promise.all([
       getFoodEntriesForDate(date),
       getWaterTotalForDate(date),
-      getWorkoutSessionsForDate(date),
+      // Strength + cardio + circuits, so a run doesn't read as zero here
+      // while showing up everywhere else in the app.
+      getDailyEnergy(date),
     ]);
     setFoods(f);
     setWaterMl(w);
-    setCaloriesBurned(sessions.reduce((sum, s) => sum + s.caloriesBurned, 0));
+    setCaloriesBurned(energy.total);
     setLoading(false);
   }, [date]);
 
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load, dataVersion])
+      // Streak always reflects today's actual logging history, independent
+      // of whatever day the user has scrolled back to view above.
+      getFoodEntriesInRange(shiftDate(todayStr(), -60), todayStr()).then((entries) => {
+        setStreak(computeLoggingStreak(entries.map((e) => e.date)));
+      });
+      getRecentStepDays(60).then((days) => {
+        setStepStreak(computeGoalStreak(days.map((d) => ({ date: d.date, value: d.steps })), stepGoal));
+      });
+    }, [load, dataVersion, stepGoal, daily.steps])
   );
 
   if (!profile) return null;
@@ -65,7 +87,18 @@ export function HomeScreen({ navigation }: Props) {
     <Screen onRefresh={load} refreshing={loading}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.greeting}>Hi {profile.name.split(' ')[0]} 👋</Text>
+          <View style={styles.greetingRow}>
+            <Text style={styles.greeting}>Hi {profile.name.split(' ')[0]} 👋</Text>
+            {streak > 0 && (
+              <TouchableOpacity
+                style={styles.streakPill}
+                onPress={() => navigation.navigate('ProfileTab', { screen: 'Achievements' })}
+              >
+                <Ionicons name="flame" size={13} color={colors.accent} />
+                <Text style={styles.streakText}>{streak}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <Text style={styles.dateNav}>{friendlyDateLabel(date)}</Text>
         </View>
         <View style={styles.dateArrows}>
@@ -98,6 +131,69 @@ export function HomeScreen({ navigation }: Props) {
             <HeroStatRow icon="trophy" label="Goal" value={`${profile.calorieGoal} kcal`} color={colors.textSecondary} />
           </View>
         </View>
+      </Card>
+
+      <Card style={styles.stepsCard}>
+        <View style={styles.stepsHeader}>
+          <View style={styles.stepsTitleRow}>
+            <Ionicons name="footsteps" size={18} color={colors.blue} />
+            <Text style={styles.cardHeaderText}>Steps</Text>
+          </View>
+          {stepStreak > 0 && (
+            <View style={styles.stepStreakPill}>
+              <Ionicons name="flame" size={12} color={colors.accent} />
+              <Text style={styles.stepStreakText}>{stepStreak} day{stepStreak === 1 ? '' : 's'}</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.stepsRow}>
+          <ProgressRing
+            size={104}
+            strokeWidth={10}
+            progress={daily.steps / stepGoal}
+            color={daily.goalMet ? colors.primary : colors.blue}
+          >
+            <Text style={styles.stepsValue}>{daily.steps.toLocaleString()}</Text>
+            <Text style={styles.stepsUnit}>steps</Text>
+          </ProgressRing>
+
+          <View style={styles.stepsMeta}>
+            <Text style={styles.stepsGoalLabel}>Daily goal</Text>
+            <Text style={styles.stepsGoalValue}>{stepGoal.toLocaleString()}</Text>
+            <Text style={styles.stepsRemaining}>
+              {daily.goalMet
+                ? 'Goal reached — nice one'
+                : `${Math.max(stepGoal - daily.steps, 0).toLocaleString()} to go`}
+            </Text>
+            <TouchableOpacity
+              style={styles.stepsGoalBtn}
+              onPress={() => navigation.navigate('ProfileTab', { screen: 'EditProfile' })}
+            >
+              <Ionicons name="options-outline" size={13} color={colors.blue} />
+              <Text style={styles.stepsGoalBtnText}>Change goal</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Say plainly what the number does and doesn't cover, rather than
+            letting a zero or an undercount pass for the truth. */}
+        {daily.available === false ? (
+          <Text style={styles.stepsNote}>This device has no step sensor, so steps can't be counted here.</Text>
+        ) : daily.permission === 'denied' ? (
+          <View style={styles.stepsPermRow}>
+            <Text style={styles.stepsNote}>
+              PulseFit needs activity access to count your steps. Without it this stays at zero.
+            </Text>
+            <TouchableOpacity style={styles.stepsPermBtn} onPress={() => Linking.openSettings()}>
+              <Text style={styles.stepsPermBtnText}>Open settings</Text>
+            </TouchableOpacity>
+          </View>
+        ) : daily.permission === 'granted' && !daily.isComplete ? (
+          <Text style={styles.stepsNote}>
+            Counts steps while PulseFit is open. Android can't report steps taken with the app closed.
+          </Text>
+        ) : null}
       </Card>
 
       <Card style={{ marginTop: spacing.lg }}>
@@ -133,7 +229,7 @@ export function HomeScreen({ navigation }: Props) {
           <Text style={styles.bigNumberUnit}>kcal burned today</Text>
           <TouchableOpacity
             style={[styles.smallAddBtn, { marginTop: spacing.md }]}
-            onPress={() => navigation.navigate('WorkoutsTab', { screen: 'WorkoutStart' })}
+            onPress={() => navigation.navigate('WorkoutsTab', { screen: 'WorkoutHome' })}
           >
             <Ionicons name="play" size={14} color={colors.purple} />
             <Text style={[styles.smallAddText, { color: colors.purple }]}>Start</Text>
@@ -147,6 +243,12 @@ export function HomeScreen({ navigation }: Props) {
           label="Log food"
           color={colors.calorie}
           onPress={() => navigation.navigate('DiaryTab', { screen: 'FoodSearch', params: { date } })}
+        />
+        <QuickAction
+          icon="walk-outline"
+          label="Track run"
+          color={colors.primary}
+          onPress={() => navigation.navigate('ActivityTab')}
         />
         <QuickAction
           icon="barbell-outline"
@@ -166,6 +268,8 @@ export function HomeScreen({ navigation }: Props) {
 }
 
 function HeroStatRow({ icon, label, value, color }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={styles.heroStatRow}>
       <View style={[styles.heroStatDot, { backgroundColor: color }]} />
@@ -176,6 +280,8 @@ function HeroStatRow({ icon, label, value, color }: any) {
 }
 
 function MacroRow({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={{ marginBottom: spacing.md }}>
       <View style={styles.macroLabelRow}>
@@ -190,6 +296,8 @@ function MacroRow({ label, value, goal, color }: { label: string; value: number;
 }
 
 function QuickAction({ icon, label, color, onPress }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <TouchableOpacity style={styles.quickAction} onPress={onPress} activeOpacity={0.7}>
       <View style={[styles.quickActionIcon, { backgroundColor: `${color}1A` }]}>
@@ -200,9 +308,21 @@ function QuickAction({ icon, label, color, onPress }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   greeting: { ...typography.h1, color: colors.textPrimary },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: colors.accentLight,
+  },
+  streakText: { ...typography.tiny, color: colors.accent, fontWeight: '700' },
   dateNav: { ...typography.body, color: colors.textSecondary, marginTop: 2 },
   dateArrows: { flexDirection: 'row', gap: spacing.sm },
   arrowBtn: {
@@ -225,6 +345,48 @@ const styles = StyleSheet.create({
   heroStatLabel: { ...typography.small, color: colors.textSecondary, flex: 1 },
   heroStatValue: { ...typography.smallMedium, color: colors.textPrimary },
   sectionTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.md },
+  stepsCard: { marginTop: spacing.lg },
+  stepsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md },
+  stepsTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepStreakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: colors.accentLight,
+  },
+  stepStreakText: { ...typography.tiny, color: colors.accent, fontWeight: '700' },
+  stepsRow: { flexDirection: 'row', alignItems: 'center' },
+  stepsValue: { ...typography.h2, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  stepsUnit: { ...typography.small, color: colors.textSecondary },
+  stepsMeta: { flex: 1, marginLeft: spacing.xl },
+  stepsGoalLabel: { ...typography.tiny, color: colors.textTertiary, textTransform: 'uppercase' },
+  stepsGoalValue: { ...typography.h3, color: colors.textPrimary, marginTop: 2, fontVariant: ['tabular-nums'] },
+  stepsRemaining: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
+  stepsGoalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: spacing.md,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: colors.blueLight,
+  },
+  stepsGoalBtnText: { ...typography.smallMedium, color: colors.blue },
+  stepsNote: { ...typography.tiny, color: colors.textTertiary, marginTop: spacing.md, lineHeight: 16 },
+  stepsPermRow: { alignItems: 'flex-start' },
+  stepsPermBtn: {
+    marginTop: spacing.sm,
+    paddingVertical: 7,
+    paddingHorizontal: spacing.md,
+    borderRadius: 999,
+    backgroundColor: colors.blueLight,
+  },
+  stepsPermBtnText: { ...typography.smallMedium, color: colors.blue },
   macroLabelRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   macroLabel: { ...typography.small, color: colors.textSecondary },
   macroValue: { ...typography.smallMedium, color: colors.textPrimary },
@@ -251,4 +413,5 @@ const styles = StyleSheet.create({
   quickAction: { alignItems: 'center', gap: spacing.sm, flex: 1 },
   quickActionIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   quickActionLabel: { ...typography.small, color: colors.textSecondary },
-});
+  });
+}

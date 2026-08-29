@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Exercise, WorkoutExercise } from '../types';
+import { Exercise, WorkoutExercise, WorkoutTemplate } from '../types';
 import { readObject, writeObject, removeObject } from '../storage/db';
 import { STORAGE_KEYS } from '../storage/keys';
 
@@ -49,11 +49,31 @@ export function useActiveWorkout() {
     await removeObject(STORAGE_KEYS.activeWorkout);
   }, []);
 
+  // Starts a fresh active workout pre-populated from a saved template --
+  // same exercises and target reps/weight, but every set starts uncompleted
+  // since this is a new session.
+  const startWorkoutFromTemplate = useCallback(async (template: WorkoutTemplate): Promise<ActiveWorkout> => {
+    const workout: ActiveWorkout = {
+      name: template.name,
+      startedAt: new Date().toISOString(),
+      exercises: template.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        exerciseName: e.exerciseName,
+        imageUrl: e.imageUrl,
+        met: e.met,
+        sets: e.sets.map((s) => ({ reps: s.reps, weightKg: s.weightKg, completed: false })),
+      })),
+    };
+    await writeObject(STORAGE_KEYS.activeWorkout, workout);
+    return workout;
+  }, []);
+
   return {
     getActiveWorkout,
     startWorkout,
     addExerciseToActiveWorkout,
     updateActiveWorkout,
     clearActiveWorkout,
+    startWorkoutFromTemplate,
   };
 }

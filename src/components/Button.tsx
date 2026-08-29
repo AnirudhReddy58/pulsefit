@@ -6,7 +6,8 @@ import {
   TouchableOpacity,
   TouchableOpacityProps,
 } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme/theme';
+import { radius, spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type Size = 'md' | 'lg' | 'sm';
@@ -31,6 +32,10 @@ export function Button({
   disabled,
   ...rest
 }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const variantStyles = getVariantStyles(colors);
+  const textVariantStyles = getTextVariantStyles(colors);
   const isDisabled = disabled || loading;
   return (
     <TouchableOpacity
@@ -60,17 +65,19 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  fullWidth: { width: '100%' },
-  disabled: { opacity: 0.5 },
-  text: { ...typography.bodyMedium },
-});
+function getStyles(colors: any) {
+  return StyleSheet.create({
+    base: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+    },
+    fullWidth: { width: '100%' },
+    disabled: { opacity: 0.5 },
+    text: { ...typography.bodyMedium },
+  });
+}
 
 const sizeStyles = StyleSheet.create({
   sm: { paddingVertical: 8, paddingHorizontal: 14 },
@@ -78,18 +85,22 @@ const sizeStyles = StyleSheet.create({
   lg: { paddingVertical: 17, paddingHorizontal: 26 },
 });
 
-const variantStyles = StyleSheet.create({
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.textPrimary },
-  outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.primary },
-  ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: colors.danger },
-});
+function getVariantStyles(colors: any) {
+  return StyleSheet.create({
+    primary: { backgroundColor: colors.primary },
+    secondary: { backgroundColor: colors.textPrimary },
+    outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.primary },
+    ghost: { backgroundColor: 'transparent' },
+    danger: { backgroundColor: colors.danger },
+  });
+}
 
-const textVariantStyles = StyleSheet.create({
-  primary: { color: colors.white },
-  secondary: { color: colors.white },
-  outline: { color: colors.primary },
-  ghost: { color: colors.primary },
-  danger: { color: colors.white },
-});
+function getTextVariantStyles(colors: any) {
+  return StyleSheet.create({
+    primary: { color: colors.white },
+    secondary: { color: colors.white },
+    outline: { color: colors.primary },
+    ghost: { color: colors.primary },
+    danger: { color: colors.white },
+  });
+}

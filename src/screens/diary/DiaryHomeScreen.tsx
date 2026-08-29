@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
 import { ProgressBar } from '../../components/ProgressBar';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { useAppData } from '../../context/AppDataContext';
 import { friendlyDateLabel, isFutureDate, shiftDate, todayStr } from '../../utils/dates';
 import { deleteFoodEntry, getFoodEntriesForDate } from '../../storage/foodRepo';
@@ -22,6 +23,8 @@ const MEAL_TYPES: { key: MealType; label: string; icon: keyof typeof Ionicons.gl
 const QUICK_WATER_OPTIONS = [150, 250, 500];
 
 export function DiaryHomeScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { profile, dataVersion, bumpDataVersion } = useAppData();
   const [date, setDate] = useState(todayStr());
   const [foods, setFoods] = useState<FoodEntry[]>([]);
@@ -188,7 +191,8 @@ export function DiaryHomeScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
   title: { ...typography.h1, color: colors.textPrimary },
   dateArrows: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -243,4 +247,5 @@ const styles = StyleSheet.create({
   waterQuickText: { ...typography.smallMedium, color: colors.blue },
   waterRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   waterRowText: { ...typography.small, color: colors.textSecondary },
-});
+  });
+}

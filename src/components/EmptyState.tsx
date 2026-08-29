@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, typography } from '../theme/theme';
+import { spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 
 interface EmptyStateProps {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -11,6 +12,8 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon = 'file-tray-outline', title, subtitle, action }: EmptyStateProps) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={styles.wrap}>
       <Ionicons name={icon} size={40} color={colors.textTertiary} />
@@ -21,13 +24,15 @@ export function EmptyState({ icon = 'file-tray-outline', title, subtitle, action
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
-  title: { ...typography.h3, color: colors.textPrimary, marginTop: spacing.md, textAlign: 'center' },
-  subtitle: {
-    ...typography.small,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-    textAlign: 'center',
-  },
-});
+function getStyles(colors: any) {
+  return StyleSheet.create({
+    wrap: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg },
+    title: { ...typography.h3, color: colors.textPrimary, marginTop: spacing.md, textAlign: 'center' },
+    subtitle: {
+      ...typography.small,
+      color: colors.textSecondary,
+      marginTop: spacing.xs,
+      textAlign: 'center',
+    },
+  });
+}

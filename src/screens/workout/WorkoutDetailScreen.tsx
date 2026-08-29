@@ -1,16 +1,29 @@
-import React from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { WorkoutSession } from '../../types';
 import { deleteWorkoutSession } from '../../storage/workoutRepo';
 import { useAppData } from '../../context/AppDataContext';
 import { friendlyDateLabel } from '../../utils/dates';
+import { ShareCard } from '../../components/ShareCard';
+import { shareViewAsImage } from '../../utils/shareImage';
 
 export function WorkoutDetailScreen({ navigation, route }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const session: WorkoutSession = route.params.session;
   const { bumpDataVersion } = useAppData();
+  const shareRef = useRef<View>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const share = async () => {
+    setSharing(true);
+    await shareViewAsImage(shareRef, 'Share workout');
+    setSharing(false);
+  };
 
   const remove = () => {
     Alert.alert('Delete workout', 'This cannot be undone.', [
@@ -34,9 +47,32 @@ export function WorkoutDetailScreen({ navigation, route }: any) {
           <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{friendlyDateLabel(session.date)}</Text>
-        <TouchableOpacity onPress={remove} style={styles.backBtn}>
-          <Ionicons name="trash-outline" size={20} color={colors.danger} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={share} style={styles.backBtn} disabled={sharing}>
+            {sharing ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : (
+              <Ionicons name="share-outline" size={20} color={colors.textSecondary} />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={remove} style={styles.backBtn}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Rendered off-screen purely to be captured as a shareable image. */}
+      <View style={styles.offscreen} pointerEvents="none">
+        <ShareCard
+          ref={shareRef}
+          title={session.name}
+          subtitle="via PulseFit"
+          stats={[
+            { label: 'Duration', value: `${session.durationMin} min` },
+            { label: 'Calories', value: `${session.caloriesBurned} kcal` },
+            { label: 'Exercises', value: String(session.exercises.length) },
+          ]}
+        />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -73,6 +109,8 @@ export function WorkoutDetailScreen({ navigation, route }: any) {
 }
 
 function Stat({ icon, label }: { icon: any; label: string }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={16} color={colors.textSecondary} />
@@ -81,10 +119,13 @@ function Stat({ icon, label }: { icon: any; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  offscreen: { position: 'absolute', top: -9999, left: 0 },
   headerTitle: { ...typography.h3, color: colors.textPrimary },
   content: { padding: spacing.lg },
   title: { ...typography.h1, color: colors.textPrimary },
@@ -104,4 +145,5 @@ const styles = StyleSheet.create({
   thumbPlaceholder: { backgroundColor: colors.purpleLight, alignItems: 'center', justifyContent: 'center' },
   exerciseName: { ...typography.bodyMedium, color: colors.textPrimary },
   setLine: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
-});
+  });
+}

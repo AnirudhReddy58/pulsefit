@@ -6,7 +6,8 @@ import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { WorkoutSession } from '../../types';
 import { getWorkoutSessions } from '../../storage/workoutRepo';
 import { useActiveWorkout, ActiveWorkout } from '../../hooks/useActiveWorkout';
@@ -14,6 +15,8 @@ import { useAppData } from '../../context/AppDataContext';
 import { friendlyDateLabel } from '../../utils/dates';
 
 export function WorkoutHomeScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const { dataVersion } = useAppData();
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [active, setActive] = useState<ActiveWorkout | null>(null);
@@ -43,6 +46,30 @@ export function WorkoutHomeScreen({ navigation }: any) {
     <Screen onRefresh={load} refreshing={loading}>
       <View style={styles.header}>
         <Text style={styles.title}>Workouts</Text>
+      </View>
+
+      <View style={styles.toolsRow}>
+        <ToolTile
+          icon="bookmark"
+          label="Templates"
+          color={colors.purple}
+          bg={colors.purpleLight}
+          onPress={() => navigation.navigate('WorkoutTemplates')}
+        />
+        <ToolTile
+          icon="trophy"
+          label="Records"
+          color={colors.amber}
+          bg={colors.amberLight}
+          onPress={() => navigation.navigate('PersonalRecords')}
+        />
+        <ToolTile
+          icon="flash"
+          label="Circuit"
+          color={colors.accent}
+          bg={colors.accentLight ?? colors.purpleLight}
+          onPress={() => navigation.navigate('BuildCircuit')}
+        />
       </View>
 
       {active && active.exercises.length > 0 && (
@@ -95,9 +122,59 @@ export function WorkoutHomeScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { marginBottom: spacing.lg },
+function ToolTile({
+  icon,
+  label,
+  color,
+  bg,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  color: string;
+  bg: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  return (
+    <TouchableOpacity style={styles.toolTile} onPress={onPress} activeOpacity={0.75}>
+      <View style={[styles.toolIcon, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
+      <Text style={styles.toolLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function getStyles(colors: any) {
+  return StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
+  },
   title: { ...typography.h1, color: colors.textPrimary },
+  toolsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  toolTile: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    gap: 6,
+  },
+  toolIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolLabel: { ...typography.tiny, color: colors.textSecondary, fontWeight: '600' },
   activeCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -131,4 +208,5 @@ const styles = StyleSheet.create({
   sessionTitle: { ...typography.bodyMedium, color: colors.textPrimary },
   sessionSubtitle: { ...typography.small, color: colors.textSecondary, marginTop: 1 },
   sessionCals: { ...typography.smallMedium, color: colors.textPrimary },
-});
+  });
+}

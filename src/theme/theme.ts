@@ -2,41 +2,15 @@
 // Visual reference points: MyFitnessPal (diary density & macro rings),
 // Google Fit (calm hero metrics + soft cards), Nike Training Club (bold
 // workout cards, high-contrast CTA buttons), Strava (clean data typography).
+//
+// Color VALUES now live in ./palettes.ts (light + dark) and are consumed via
+// the useTheme() hook in ./ThemeContext.tsx so the UI can switch themes at
+// runtime. `colors` below is kept only as a light-mode fallback for the rare
+// call site outside a component (e.g. a non-React util); screens/components
+// should always prefer `const { colors } = useTheme()`.
+import { lightColors } from './palettes';
 
-export const colors = {
-  // Brand
-  primary: '#0BB783', // vibrant health green (energy, freshness)
-  primaryDark: '#089168',
-  primaryLight: '#E3F8EF',
-  accent: '#FF6B4A', // warm coral for calories / energy accents
-  accentLight: '#FFEDE7',
-  blue: '#3E7BFA', // water / hydration
-  blueLight: '#E8EFFF',
-  purple: '#8B5CF6', // workouts
-  purpleLight: '#F1EBFE',
-  amber: '#F5A623', // protein / warnings
-  amberLight: '#FFF3E0',
-
-  // Neutrals
-  background: '#F7F8FA',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F1F3F5',
-  border: '#E7EAEE',
-  textPrimary: '#12161C',
-  textSecondary: '#5C6470',
-  textTertiary: '#9AA2AC',
-  white: '#FFFFFF',
-  black: '#000000',
-  danger: '#E5484D',
-  success: '#0BB783',
-
-  // Macro-specific accent colors (used consistently across rings/bars)
-  calorie: '#0BB783',
-  protein: '#F5A623',
-  carb: '#3E7BFA',
-  fat: '#8B5CF6',
-  water: '#3E7BFA',
-};
+export const colors = lightColors;
 
 export const spacing = {
   xs: 4,

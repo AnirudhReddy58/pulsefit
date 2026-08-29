@@ -21,23 +21,47 @@ export async function getCacheMeta(): Promise<CacheMeta> {
   return (await readObject<CacheMeta>(STORAGE_KEYS.exerciseCacheMeta)) ?? { lastSyncedAt: null, count: 0 };
 }
 
+// Merge: local curated set first (guaranteed good step-by-step
+// instructions), then wger entries, de-duplicating by lowercase name so we
+// don't show the same exercise twice.
+//
+// A same-named wger entry is not simply dropped, though: when it has a demo
+// photo/video that the local entry lacks (the curated set never ships its
+// own media), that media is borrowed onto the local entry. Only the first
+// wger match per name is used. Without this, a local exercise permanently
+// showed "No demo media available" even after a successful sync put a real
+// photo one lookup away, because the name was already "seen" and the wger
+// record was discarded outright.
+export function mergeExerciseLibraries(local: Exercise[], remote: Exercise[]): Exercise[] {
+  const remoteByName = new Map<string, Exercise>();
+  for (const ex of remote) {
+    const key = ex.name.toLowerCase();
+    if (!remoteByName.has(key)) remoteByName.set(key, ex);
+  }
+
+  const seenNames = new Set(local.map((e) => e.name.toLowerCase()));
+  const merged: Exercise[] = local.map((entry) => {
+    if (entry.images.length > 0 || entry.videos.length > 0) return entry;
+    const match = remoteByName.get(entry.name.toLowerCase());
+    if (!match || (match.images.length === 0 && match.videos.length === 0)) return entry;
+    return { ...entry, images: match.images, videos: match.videos };
+  });
+  for (const ex of remote) {
+    const key = ex.name.toLowerCase();
+    if (!seenNames.has(key)) {
+      seenNames.add(key);
+      merged.push(ex);
+    }
+  }
+  return merged;
+}
+
 export async function refreshExerciseLibrary(
   onProgress?: (p: SyncProgress) => void
 ): Promise<{ exercises: Exercise[]; error: string | null }> {
   try {
     const remote = await syncAllExercises(onProgress);
-    // Merge: local curated set first (guaranteed good instructions), then
-    // wger entries, de-duplicating by lowercase name so we don't show the
-    // same exercise twice.
-    const seenNames = new Set(LOCAL_EXERCISES.map((e) => e.name.toLowerCase()));
-    const merged: Exercise[] = [...LOCAL_EXERCISES];
-    for (const ex of remote) {
-      const key = ex.name.toLowerCase();
-      if (!seenNames.has(key)) {
-        seenNames.add(key);
-        merged.push(ex);
-      }
-    }
+    const merged = mergeExerciseLibraries(LOCAL_EXERCISES, remote);
     await writeObject(STORAGE_KEYS.exerciseCache, merged);
     await writeObject<CacheMeta>(STORAGE_KEYS.exerciseCacheMeta, {
       lastSyncedAt: new Date().toISOString(),

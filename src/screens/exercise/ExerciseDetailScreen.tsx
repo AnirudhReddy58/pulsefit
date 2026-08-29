@@ -3,7 +3,8 @@ import { Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { colors, radius, spacing, typography } from '../../theme/theme';
+import { radius, spacing, typography } from '../../theme/theme';
+import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../../components/Button';
 import { Exercise } from '../../types';
 import { getFavoriteExerciseIds, toggleFavoriteExercise } from '../../storage/workoutRepo';
@@ -13,6 +14,8 @@ const { width } = Dimensions.get('window');
 const MEDIA_HEIGHT = width * 0.75;
 
 export function ExerciseDetailScreen({ navigation, route }: any) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   const exercise: Exercise = route.params.exercise;
   const [isFav, setIsFav] = useState(false);
   const { addExerciseToActiveWorkout } = useActiveWorkout();
@@ -120,6 +123,8 @@ export function ExerciseDetailScreen({ navigation, route }: any) {
 }
 
 function Tag({ label, color }: { label: string; color: string }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
   return (
     <View style={[styles.tag, { backgroundColor: `${color}1A` }]}>
       <Text style={[styles.tagText, { color }]}>{label}</Text>
@@ -127,7 +132,8 @@ function Tag({ label, color }: { label: string; color: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   mediaWrap: { width, height: MEDIA_HEIGHT, backgroundColor: colors.textPrimary },
   media: { width, height: MEDIA_HEIGHT },
@@ -186,4 +192,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-});
+  });
+}

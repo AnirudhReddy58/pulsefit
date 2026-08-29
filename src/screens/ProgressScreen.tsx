@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Dimensions, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Dimensions, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../components/Screen';
@@ -7,18 +7,22 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { LineChart } from '../components/LineChart';
 import { EmptyState } from '../components/EmptyState';
-import { colors, radius, spacing, typography } from '../theme/theme';
+import { radius, spacing, typography } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 import { useAppData } from '../context/AppDataContext';
 import { getWeightLogs, addWeightLog, deleteWeightLog } from '../storage/weightRepo';
 import { getWorkoutSessions } from '../storage/workoutRepo';
 import { WeightLog, WorkoutSession } from '../types';
 import { format, parseISO } from 'date-fns';
 import { todayStr } from '../utils/dates';
+import { calculateCalorieGoal, calculateMacroGoals, calculateWaterGoalMl } from '../utils/calorieMath';
 
 const { width } = Dimensions.get('window');
 
 export function ProgressScreen() {
-  const { profile, dataVersion, bumpDataVersion } = useAppData();
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const { profile, dataVersion, bumpDataVersion, setProfile } = useAppData();
   const [logs, setLogs] = useState<WeightLog[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [newWeight, setNewWeight] = useState('');
@@ -55,6 +59,45 @@ export function ProgressScreen() {
     setNewWeight('');
     bumpDataVersion();
     setSaving(false);
+
+    // Every daily target is derived from profile weight, so logging a weigh-in
+    // without updating it leaves someone who has lost 10 kg still eating and
+    // drinking to the numbers they started with. Offer rather than impose:
+    // a one-off weigh-in at a friend's house shouldn't silently rewrite goals.
+    if (profile && Math.abs(w - profile.weightKg) >= 0.5) {
+      Alert.alert(
+        'Update your profile weight?',
+        `Your profile says ${profile.weightKg} kg. Update it to ${w} kg and recalculate your calorie, macro and water targets?`,
+        [
+          { text: 'Not now', style: 'cancel' },
+          {
+            text: 'Update targets',
+            onPress: async () => {
+              const calorieGoal = calculateCalorieGoal(
+                profile.gender,
+                w,
+                profile.heightCm,
+                profile.age,
+                profile.activityLevel,
+                profile.goal,
+                profile.goalRateKgPerWeek
+              );
+              const macros = calculateMacroGoals(calorieGoal, w, profile.goal);
+              await setProfile({
+                ...profile,
+                weightKg: w,
+                calorieGoal,
+                proteinGoalG: macros.proteinG,
+                carbGoalG: macros.carbG,
+                fatGoalG: macros.fatG,
+                waterGoalMl: calculateWaterGoalMl(w),
+              });
+              bumpDataVersion();
+            },
+          },
+        ]
+      );
+    }
   };
 
   const workoutsThisWeek = sessions.filter((s) => {
@@ -133,7 +176,8 @@ export function ProgressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function getStyles(colors: any) {
+  return StyleSheet.create({
   title: { ...typography.h1, color: colors.textPrimary, marginBottom: spacing.lg },
   statRow: { flexDirection: 'row', gap: spacing.md },
   statCard: { flex: 1, alignItems: 'center' },
@@ -162,4 +206,5 @@ const styles = StyleSheet.create({
   },
   historyDate: { ...typography.small, color: colors.textSecondary, flex: 1 },
   historyValue: { ...typography.smallMedium, color: colors.textPrimary, marginRight: spacing.md },
-});
+  });
+}

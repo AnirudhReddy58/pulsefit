@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors } from '../theme/theme';
+import { useTheme } from '../theme/ThemeContext';
 
 interface ProgressRingProps {
   size?: number;
@@ -16,10 +16,14 @@ export function ProgressRing({
   size = 140,
   strokeWidth = 12,
   progress,
-  color = colors.primary,
-  trackColor = colors.surfaceAlt,
+  color,
+  trackColor,
   children,
 }: ProgressRingProps) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const resolvedColor = color ?? colors.primary;
+  const resolvedTrackColor = trackColor ?? colors.surfaceAlt;
   const clamped = Math.max(0, Math.min(progress, 1));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -32,7 +36,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={trackColor}
+          stroke={resolvedTrackColor}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -40,7 +44,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke={resolvedColor}
           strokeWidth={strokeWidth}
           fill="none"
           strokeDasharray={`${circumference} ${circumference}`}
@@ -57,10 +61,12 @@ export function ProgressRing({
   );
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+function getStyles(colors: any) {
+  return StyleSheet.create({
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });
+}
